@@ -1,0 +1,21 @@
+name: Build VitaBatt
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:2026.08
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build
+        run: |
+          cmake -B build
+          cmake --build build
+      - name: Upload vitabatt.suprx
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitabatt-suprx
+          path: build/vitabatt.suprx
