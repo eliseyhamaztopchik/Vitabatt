@@ -23,6 +23,15 @@ static unsigned char g_net_mem[NET_MEM_SIZE];
 static unsigned short g_port = BCAST_PORT;
 static unsigned int g_interval = INTERVAL_SEC;
 
+static int starts_with(const char *s, const char *prefix) {
+  while (*prefix) {
+    if (*s++ != *prefix++) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static int parse_uint(const char *s, unsigned int *out) {
   unsigned int v = 0;
   int any = 0;
@@ -56,9 +65,9 @@ static void load_ini(void) {
   char *p = buf;
   while (*p) {
     unsigned int val = 0;
-    if (strncmp(p, "port", 4) == 0 && parse_uint(p + 4, &val) && val > 0 && val <= 65535) {
+    if (starts_with(p, "port") && parse_uint(p + 4, &val) && val > 0 && val <= 65535) {
       g_port = (unsigned short)val;
-    } else if (strncmp(p, "interval", 8) == 0 && parse_uint(p + 8, &val) && val >= 5 && val <= 3600) {
+    } else if (starts_with(p, "interval") && parse_uint(p + 8, &val) && val >= 5 && val <= 3600) {
       g_interval = val;
     }
     while (*p && *p != '\n') {
@@ -190,7 +199,7 @@ static int worker_thread(SceSize args, void *argp) {
   return 0;
 }
 
-void _start(void) __attribute__((weak, alias("module_start")));
+int _start(SceSize argc, const void *args) __attribute__((weak, alias("module_start")));
 
 int module_start(SceSize argc, const void *args) {
   (void)argc;
