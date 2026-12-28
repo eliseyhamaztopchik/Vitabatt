@@ -4,7 +4,7 @@
 #include <psp2/power.h>
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>
-#include <string.h>
+#include <stddef.h>
 
 #define HTTP_PORT 45454
 #define NET_MEM_SIZE (256 * 1024)
@@ -15,6 +15,23 @@ static int g_srv = -1;
 static int g_net_inited = 0;
 static int g_ctl_inited = 0;
 static unsigned char g_net_mem[NET_MEM_SIZE];
+
+void *memcpy(void *dst, const void *src, size_t n) {
+  unsigned char *d = (unsigned char *)dst;
+  const unsigned char *s = (const unsigned char *)src;
+  for (size_t i = 0; i < n; i++) {
+    d[i] = s[i];
+  }
+  return dst;
+}
+
+void *memset(void *dst, int c, size_t n) {
+  unsigned char *d = (unsigned char *)dst;
+  for (size_t i = 0; i < n; i++) {
+    d[i] = (unsigned char)c;
+  }
+  return dst;
+}
 
 static int append_str(char *dst, int i, const char *s) {
   while (*s) {
