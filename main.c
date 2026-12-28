@@ -1,22 +1,17 @@
 #include <psp2/kernel/modulemgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/io/fcntl.h>
-#include <psp2/sysmodule.h>
+#include <psp2/io/stat.h>
 #include <psp2/power.h>
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>
 #include <stddef.h>
 
 #define HTTP_PORT 45454
-#define NET_MEM_SIZE (256 * 1024)
-#define LOG_PATH "ux0:data/vitabatt.log"
 
 static volatile int g_run = 0;
 static SceUID g_thread = -1;
 static int g_srv = -1;
-static int g_net_inited = 0;
-static int g_ctl_inited = 0;
-static unsigned char g_net_mem[NET_MEM_SIZE];
 
 void *memcpy(void *dst, const void *src, size_t n) {
   unsigned char *d = (unsigned char *)dst;
@@ -52,8 +47,8 @@ static int append_hex(char *dst, int i, unsigned int v) {
   return i;
 }
 
-static void log_code(const char *tag, int code) {
-  SceUID fd = sceIoOpen(LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
+static void log_to(const char *path, const char *tag, int code) {
+  SceUID fd = sceIoOpen(path, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
   if (fd < 0) {
     return;
   }
@@ -65,6 +60,12 @@ static void log_code(const char *tag, int code) {
   line[i++] = '\n';
   sceIoWrite(fd, line, i);
   sceIoClose(fd);
+}
+
+static void log_code(const char *tag, int code) {
+  sceIoMkdir("ur0:data", 0777);
+  log_to("ur0:data/vitabatt.log", tag, code);
+  log_to("ux0:data/vitabatt.log", tag, code);
 }
 
 static int append_uint(char *dst, int i, int v) {
@@ -114,46 +115,16 @@ static int build_response(char *out) {
   return i;
 }
 
-static int ensure_net(void) {
-  sceSysmoduleLoadModule(SCE_SYSMODULE_NET);
-  if (!g_net_inited) {
-    SceNetInitParam param;
-    param.memory = g_net_mem;
-    param.size = sizeof(g_net_mem);
-    param.flags = 0;
-    int rc = sceNetInit(&param);
-    log_code("net_init", rc);
-    if (rc >= 0) {
-      g_net_inited = 1;
-    }
-  }
-  if (!g_ctl_inited) {
-    int rc = sceNetCtlInit();
-    log_code("ctl_init", rc);
-    if (rc >= 0) {
-      g_ctl_inited = 1;
-    }
-  }
-  int state = 0;
-  int src = sceNetCtlInetGetState(&state);
-  if (src < 0 || state != SCE_NETCTL_STATE_CONNECTED) {
-    log_code("wifi_state", src < 0 ? src : state);
-    return 0;
-  }
-  return 1;
-}
-
 static int worker_thread(SceSize args, void *argp) {
   (void)args;
   (void)argp;
+  sceKernelDelayThread(5000000);
   log_code("thr_start", 1);
-  sceKernelDelayThread(3000000);
   while (g_run) {
-    if (!ensure_net()) {
-      if (g_srv >= 0) {
-        sceNetSocketClose(g_srv);
-        g_srv = -1;
-      }
+    int state = 0;
+    int src = sceNetCtlInetGetState(&state);
+    if (src < 0 || state != SCE_NETCTL_STATE_CONNECTED) {
+      log_code("wifi_state", src < 0 ? src : state);
       sceKernelDelayThread(3000000);
       continue;
     }
@@ -227,14 +198,6 @@ int module_stop(SceSize argc, const void *args) {
     sceKernelWaitThreadEnd(g_thread, NULL, NULL);
     sceKernelDeleteThread(g_thread);
     g_thread = -1;
-  }
-  if (g_ctl_inited) {
-    sceNetCtlTerm();
-    g_ctl_inited = 0;
-  }
-  if (g_net_inited) {
-    sceNetTerm();
-    g_net_inited = 0;
   }
   return SCE_KERNEL_STOP_SUCCESS;
 }
