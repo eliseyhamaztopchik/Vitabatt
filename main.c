@@ -1,4 +1,5 @@
-
+#include <psp2/io/stat.h>
+#include <psp2/kernel/modulemgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/power.h>
