@@ -28,4 +28,4 @@ target_link_libraries(vitabatt
   gcc
 )
 
-vita_create_self(vitabatt.suprx vitabatt CONFIG ${CMAKE_SOURCE_DIR}/vitabatt.yml)
+vita_create_self(vitabatt.suprx vitabatt CONFIG ${CMAKE_SOURCE_DIR}/vitabatt.yml UNSAFE)
